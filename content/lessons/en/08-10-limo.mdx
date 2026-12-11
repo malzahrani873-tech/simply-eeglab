@@ -109,7 +109,10 @@ startingPoint:
 
     % LIMO needs one dataset per participant: merge the animal and distractor files
     limoDir = fullfile(studyDir, 'limo');
-    if ~exist(fullfile(limoDir, 'animal_limo.study'), 'file')
+    % One folder per participant, limo/sub-<name>/eeg: LIMO 4.1 stops with an error ("sub-cba")
+    % when the file name starts with sub- but its folder path does not contain it
+    if ~exist(fullfile(limoDir, 'animal_limo.study'), 'file') || ...
+            isempty(dir(fullfile(limoDir, 'sub-*', 'eeg', '*_merged.set')))
         if ~exist(limoDir, 'dir'), mkdir(limoDir); end
         info = STUDY.datasetinfo;
         subjects = unique({info.subject});
@@ -125,8 +128,10 @@ startingPoint:
             merged.group = info(idx(1)).group;
             merged.condition = '';
             mergedFile = [subjects{s} '_merged.set'];
-            pop_saveset(merged, 'filename', mergedFile, 'filepath', limoDir);
-            commands{end+1} = {'index', s, 'load', fullfile(limoDir, mergedFile), ...
+            subjDir = fullfile(limoDir, ['sub-' subjects{s}], 'eeg');
+            if ~exist(subjDir, 'dir'), mkdir(subjDir); end
+            pop_saveset(merged, 'filename', mergedFile, 'filepath', subjDir);
+            commands{end+1} = {'index', s, 'load', fullfile(subjDir, mergedFile), ...
                 'subject', subjects{s}, 'group', info(idx(1)).group};
         end
         [STUDY, ALLEEG] = std_editset([], [], 'name', 'Go-nogo animal (LIMO)', ...
@@ -177,7 +182,7 @@ The gain comes from what LIMO allows next: weighting noisy trials, adding a cont
 
 **About the data (D6):** LIMO needs **one dataset per participant**. In `animal_mine.study` each participant has two files, one per picture type, and LIMO stops with `Cannot estimate the model because there is more than 1 dataset per session per subject. Merge datasets for each subject and try again.` So "Script to reach this state" at the end of the lesson builds a second STUDY, `animal_limo.study`, in its own folder `limo` next to `animal_mine.study`:
 
-- For each participant it marks every trial with its picture type (a new event field `image`), then merges the two files into one (for example `cba_merged.set`). The merge drops the ICA, which LIMO does not need for ERPs.
+- For each participant it marks every trial with its picture type (a new event field `image`), then merges the two files into one (for example `cba_merged.set`), saved in its own folder `limo/sub-cba/eeg`. LIMO 4.1 expects the `sub-` name in the folder too, and stops with the error `sub-cba` without it. The merge drops the ICA, which LIMO does not need for ERPs.
 - Gender stays in `group`. The single design, `image`, has one categorical variable at the level of the trial, with the values `animal` and `distractor`.
 - It computes the single-trial ERPs at every channel (`savetrials` on), as in [the precompute lesson](/en/lesson/study-precompute/). LIMO cannot work without them.
 

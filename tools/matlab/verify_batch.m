@@ -67,6 +67,9 @@ for k = 1:numel(slugs)
     close all force;
     results(k) = r; %#ok<AGROW>
     outputs{k} = out;
+    % Echo every error with its stack to the console, so a diary keeps it even if the run stops later.
+    errs = regexp(out, 'VERIFY-ERROR[^\n]*(\n  at [^\n]*)*', 'match');
+    if ~isempty(errs), fprintf('%s\n', errs{:}); end
     fprintf(fid, '--- %s  (%.0f s)  pass %d  fail %d%s\n', slug, r.seconds, r.pass, r.fail, ...
         ternary(isempty(r.error), '', ['  ERROR: ' r.error]));
     fprintf(fid, '%s\n', lines{:});
@@ -376,5 +379,9 @@ if cond, out = a; else, out = b; end
 end
 
 function fclose_if_open(fid)
-if any(fopen('all') == fid), fclose(fid); end
+% fopen('all') is an error in MATLAB R2026a; closing an already closed file only throws, so catch it.
+try
+    fclose(fid);
+catch
+end
 end

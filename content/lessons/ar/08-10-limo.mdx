@@ -109,7 +109,10 @@ startingPoint:
 
     % LIMO needs one dataset per participant: merge the animal and distractor files
     limoDir = fullfile(studyDir, 'limo');
-    if ~exist(fullfile(limoDir, 'animal_limo.study'), 'file')
+    % One folder per participant, limo/sub-<name>/eeg: LIMO 4.1 stops with an error ("sub-cba")
+    % when the file name starts with sub- but its folder path does not contain it
+    if ~exist(fullfile(limoDir, 'animal_limo.study'), 'file') || ...
+            isempty(dir(fullfile(limoDir, 'sub-*', 'eeg', '*_merged.set')))
         if ~exist(limoDir, 'dir'), mkdir(limoDir); end
         info = STUDY.datasetinfo;
         subjects = unique({info.subject});
@@ -125,8 +128,10 @@ startingPoint:
             merged.group = info(idx(1)).group;
             merged.condition = '';
             mergedFile = [subjects{s} '_merged.set'];
-            pop_saveset(merged, 'filename', mergedFile, 'filepath', limoDir);
-            commands{end+1} = {'index', s, 'load', fullfile(limoDir, mergedFile), ...
+            subjDir = fullfile(limoDir, ['sub-' subjects{s}], 'eeg');
+            if ~exist(subjDir, 'dir'), mkdir(subjDir); end
+            pop_saveset(merged, 'filename', mergedFile, 'filepath', subjDir);
+            commands{end+1} = {'index', s, 'load', fullfile(subjDir, mergedFile), ...
                 'subject', subjects{s}, 'group', info(idx(1)).group};
         end
         [STUDY, ALLEEG] = std_editset([], [], 'name', 'Go-nogo animal (LIMO)', ...
@@ -177,7 +182,7 @@ updated: 2026-10-29
 
 **عن البيانات (D6):** LIMO يحتاج **ملفاً واحداً لكل مشارك**. في `animal_mine.study` لكل مشارك ملفان، ملف لكل نوع صورة، فيتوقف LIMO بالرسالة `Cannot estimate the model because there is more than 1 dataset per session per subject. Merge datasets for each subject and try again.` لذلك يبني «سكربت للوصول إلى هذه الحالة» في آخر الدرس STUDY ثانية، `animal_limo.study`، في مجلدها الخاص `limo` بجانب `animal_mine.study`:
 
-- لكل مشارك يعلّم كل محاولة بنوع صورتها (حقل حدث جديد `image`)، ثم يدمج الملفين في ملف واحد (مثل `cba_merged.set`). الدمج يحذف ICA، ولا يحتاج LIMO إليه لحساب ERP.
+- لكل مشارك يعلّم كل محاولة بنوع صورتها (حقل حدث جديد `image`)، ثم يدمج الملفين في ملف واحد (مثل `cba_merged.set`)، ويحفظه في مجلد خاص به `limo/sub-cba/eeg`. يتوقّع LIMO 4.1 اسم `sub-` في المجلد أيضاً، ويتوقف بالخطأ `sub-cba` بدونه. الدمج يحذف ICA، ولا يحتاج LIMO إليه لحساب ERP.
 - الجنس يبقى في `group`. التصميم الوحيد، `image`، فيه متغيّر فئوي واحد على مستوى المحاولة، بالقيمتين `animal` و `distractor`.
 - يحسب ERP المحاولات المفردة لكل القنوات (`savetrials` مفعّل)، كما في [درس الحساب المسبق](/lesson/study-precompute/). LIMO لا يعمل بدونها.
 
